@@ -1,0 +1,35 @@
+name: Comprobar juego portable
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.420'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Probar reglas y adaptadores
+        run: node --test tests/core.test.cjs tests/app.test.cjs tests/updater.test.cjs
+      - name: Compilar portable
+        shell: powershell
+        run: .\build.ps1
+      - name: Probar guardado y actualizador nativos
+        shell: powershell
+        run: |
+          $store = Start-Process -FilePath '.\dist\Auteco Racers Portable.exe' -ArgumentList '--self-test' -Wait -PassThru -WindowStyle Hidden
+          if ($store.ExitCode -ne 0) { throw 'Falló el guardado nativo.' }
+          $update = Start-Process -FilePath '.\dist\Auteco Racers Portable.exe' -ArgumentList '--self-test-updater' -Wait -PassThru -WindowStyle Hidden
+          if ($update.ExitCode -ne 0) { throw 'Falló el actualizador.' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Auteco-Racers-Windows
+          path: dist/Auteco Racers Portable.exe

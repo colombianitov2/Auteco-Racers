@@ -1,0 +1,14 @@
+/build/
+/dist/
+/native/bin/
+/native/obj/
+/qa_visual/
+/release/
+/Auteco Racers - Datos/
+/tests/validation.json
+*.user
+*.log
+*.exe
+*.pdb
+*.zip
+validacion_*.json
