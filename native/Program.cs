@@ -25,7 +25,7 @@ internal static class Program
         if (qaIndex >= 0 && qaIndex + 1 < args.Length) dataDirectory = Path.GetFullPath(args[qaIndex + 1]);
         try
         {
-            var mutexName = "Local\\AutecoPersonal-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(dataDirectory)))[..20];
+            var mutexName = "Local\\AutecoPersonal-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(dataDirectory).ToUpperInvariant())))[..20];
             using var mutex = new Mutex(true, mutexName, out var isNew);
             if (!isNew) { MessageBox.Show("El juego ya está abierto.", "Auteco Racers", MessageBoxButtons.OK, MessageBoxIcon.Information); return 0; }
             Application.Run(new GameWindow(dataDirectory));

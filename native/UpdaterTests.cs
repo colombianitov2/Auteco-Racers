@@ -45,6 +45,10 @@ internal static class UpdaterTests
             Check(File.ReadAllText(scores) == "{\"scores\":[9999]}", "score file untouched by replacement");
             Reject(() => UpdateService.ReplaceExecutable(payload, Path.Combine(root, "unrelated.exe"), sha), "unrelated target rejected");
             _ = new UpdateService(target, data);
+            _ = new UpdateService(target.ToLowerInvariant(), data);
+            Check(true, "Windows lowercase executable path accepted");
+            _ = new UpdateService(Path.Combine(root, UpdateService.AssetName.ToUpperInvariant()), data);
+            Check(true, "Windows uppercase release executable name accepted");
             Reject(() => _ = new UpdateService(target, Path.Combine(root, "OtherData")), "foreign data folder rejected");
             File.WriteAllText(reportPath, JsonSerializer.Serialize(new { passed = true, checks, testDirectory = root, networkUsed = false, executablesStarted = false }, ScoreStore.Json));
             return 0;

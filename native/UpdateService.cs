@@ -237,7 +237,10 @@ internal sealed class UpdateService
     static string ValidateTarget(string target)
     {
         var full = Path.GetFullPath(target);
-        if (Path.GetFileName(full) is not ("Auteco Racers Portable.exe" or AssetName)) throw new InvalidDataException("El destino no corresponde al ejecutable del juego.");
+        var name = Path.GetFileName(full);
+        if (!string.Equals(name, "Auteco Racers Portable.exe", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(name, AssetName, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("El destino no corresponde al ejecutable del juego.");
         return full;
     }
     static void ValidateHashText(string sha) { if (!Regex.IsMatch(sha, "^[a-fA-F0-9]{64}$")) throw new InvalidDataException("El SHA-256 no tiene un formato válido."); }
