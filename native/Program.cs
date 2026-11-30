@@ -192,7 +192,7 @@ internal sealed class GameWindow : Form
             var type = Path.GetExtension(path).ToLowerInvariant() switch
             {
                 ".html" => "text/html; charset=utf-8", ".js" => "text/javascript; charset=utf-8", ".css" => "text/css; charset=utf-8",
-                ".png" => "image/png", ".svg" => "image/svg+xml", ".ico" => "image/x-icon", ".ttf" => "font/ttf", ".woff2" => "font/woff2", _ => "application/octet-stream"
+                ".png" => "image/png", ".jpg" or ".jpeg" => "image/jpeg", ".svg" => "image/svg+xml", ".ico" => "image/x-icon", ".ttf" => "font/ttf", ".woff2" => "font/woff2", _ => "application/octet-stream"
             };
             Respond(e, 200, type, bytes);
         }

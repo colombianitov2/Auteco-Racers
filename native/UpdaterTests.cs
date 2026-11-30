@@ -43,6 +43,8 @@ internal static class UpdaterTests
             Check(File.ReadAllText(target + ".anterior") == "old portable bytes", "previous executable retained");
             Check(!File.Exists(target + ".actualizando"), "staging file consumed");
             Check(File.ReadAllText(scores) == "{\"scores\":[9999]}", "score file untouched by replacement");
+            UpdateService.NotifyExecutableChanged(target);
+            Check(File.Exists(target), "Explorer icon refresh succeeds for the updated executable");
             Reject(() => UpdateService.ReplaceExecutable(payload, Path.Combine(root, "unrelated.exe"), sha), "unrelated target rejected");
             _ = new UpdateService(target, data);
             _ = new UpdateService(target.ToLowerInvariant(), data);

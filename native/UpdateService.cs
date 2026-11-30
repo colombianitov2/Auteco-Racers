@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -159,6 +160,8 @@ internal sealed class UpdateService
                 }
             }
             ReplaceExecutable(payload, target, sha);
+            // Refresh only this executable's Explorer icon after replacement.
+            NotifyExecutableChanged(target);
             var started = Process.Start(new ProcessStartInfo(target) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(target)! });
             if (started is null) throw new IOException("No se pudo volver a abrir el juego.");
             return 0;
@@ -169,6 +172,11 @@ internal sealed class UpdateService
             return 1;
         }
     }
+
+    internal static void NotifyExecutableChanged(string target) => SHChangeNotify(0x00002000, 0x00001005, target, IntPtr.Zero);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    static extern void SHChangeNotify(uint eventId, uint flags, string item1, IntPtr item2);
 
     internal static void ReplaceExecutable(string payload, string target, string sha)
     {
