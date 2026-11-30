@@ -21,9 +21,9 @@ Abre el `.exe` directamente, sin instalador. Requiere Windows 10/11 de 64 bits y
 
 Pulsa **ACTUALIZAR** dentro del juego. Consultará las versiones de este repositorio y mostrará si existe una nueva. Al pulsar **DESCARGAR Y ACTUALIZAR**, descarga el ejecutable publicado, verifica su SHA-256, cierra esta ventana, reemplaza el programa y lo vuelve a abrir. Conserva una copia del ejecutable anterior para recuperar la versión previa si falla el reemplazo.
 
-Los puntajes y tu apodo se guardan en **`Auteco Racers - Datos/partidas.json`**, junto al ejecutable, con una copia `.bak`. El actualizador no borra esa carpeta. Para llevarte el juego con sus puntajes a otra carpeta o USB, cierra el juego y mueve juntos el ejecutable y `Auteco Racers - Datos`.
+Los puntajes, tu apodo, la caché y las actualizaciones se guardan en **`%LOCALAPPDATA%\AutecoRacers`**, normalmente `C:\Users\<usuario>\AppData\Local\AutecoRacers`. Esta carpeta es la misma aunque abras el ejecutable desde el escritorio, otra unidad o una memoria USB; los datos permanecen en este equipo.
 
-Las copias del programa anterior se conservan dentro de `Auteco Racers - Datos/Actualizaciones`, para que no aparezcan como archivos blancos adicionales en el escritorio. No necesitas abrirlas para jugar.
+Las copias del programa anterior se conservan dentro de `Actualizaciones`, en esa misma carpeta de datos. Al actualizar desde las versiones anteriores se importan automáticamente los puntajes de `Auteco Racers - Datos` y se conservan los originales como respaldo. Si trasladas el ejecutable a otro equipo, los puntajes del primer equipo permanecen en su carpeta de AppData.
 
 El historial conserva las últimas 1000 partidas y muestra las mejores 20, ordenadas por puntaje y, en empate, menor tiempo. Las consultas y descargas de actualización requieren Internet; el resto del juego funciona sin conexión.
 

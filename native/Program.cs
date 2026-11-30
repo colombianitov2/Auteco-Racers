@@ -11,24 +11,36 @@ namespace AutecoPersonal;
 
 internal static class Program
 {
+    internal static string DataMutexName(string directory) => "Local\\AutecoPersonal-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(directory).ToUpperInvariant())))[..20];
+
     [STAThread]
     static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "--apply-update") return UpdateService.Apply(args);
         if (args.Length == 2 && args[0] == "--refresh-icon") return UpdateService.RefreshInstalledIcon(args[1]);
         if (args.Contains("--self-test-updater")) return UpdaterTests.Run();
+        if (args.Contains("--self-test-storage")) return GameDataPathsTests.Run();
+        if (args.Length == 2 && args[0] == "--prepare-data")
+        {
+            try
+            {
+                var directory = GameDataPaths.Initialize(Path.GetDirectoryName(Path.GetFullPath(args[1]))!);
+                File.WriteAllText(Path.Combine(directory, "ubicacion-datos.txt"), directory);
+                return 0;
+            }
+            catch { return 1; }
+        }
         if (args.Contains("--self-test")) return StoreTests.Run();
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        var dataDirectory = Path.Combine(AppContext.BaseDirectory, "Auteco Racers - Datos");
-        var qaIndex = Array.IndexOf(args, "--data-dir");
-        if (qaIndex >= 0 && qaIndex + 1 < args.Length) dataDirectory = Path.GetFullPath(args[qaIndex + 1]);
+        var dataDirectory = GameDataPaths.DefaultDirectory;
         try
         {
-            var mutexName = "Local\\AutecoPersonal-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(dataDirectory).ToUpperInvariant())))[..20];
+            var mutexName = DataMutexName(dataDirectory);
             using var mutex = new Mutex(true, mutexName, out var isNew);
             if (!isNew) { MessageBox.Show("El juego ya está abierto.", "Auteco Racers", MessageBoxButtons.OK, MessageBoxIcon.Information); return 0; }
+            GameDataPaths.Initialize(AppContext.BaseDirectory);
             Application.Run(new GameWindow(dataDirectory));
             return 0;
         }

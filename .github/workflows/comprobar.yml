@@ -29,6 +29,8 @@ jobs:
           if ($store.ExitCode -ne 0) { throw 'Falló el guardado nativo.' }
           $update = Start-Process -FilePath '.\dist\Auteco Racers Portable.exe' -ArgumentList '--self-test-updater' -Wait -PassThru -WindowStyle Hidden
           if ($update.ExitCode -ne 0) { throw 'Falló el actualizador.' }
+          $storage = Start-Process -FilePath '.\dist\Auteco Racers Portable.exe' -ArgumentList '--self-test-storage' -Wait -PassThru -WindowStyle Hidden
+          if ($storage.ExitCode -ne 0) { throw 'Falló la migración de datos.' }
       - uses: actions/upload-artifact@v4
         with:
           name: Auteco-Racers-Windows

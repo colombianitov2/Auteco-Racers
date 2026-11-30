@@ -40,9 +40,10 @@ internal sealed class UpdateService
     public UpdateService(string targetExe, string dataDirectory)
     {
         this.targetExe = ValidateTarget(targetExe);
-        var expectedData = Path.Combine(Path.GetDirectoryName(this.targetExe)!, DataFolder);
-        if (!SamePath(expectedData, dataDirectory)) throw new InvalidDataException("Las actualizaciones deben guardarse junto al juego, en su carpeta de Datos.");
-        updateDirectory = Path.Combine(expectedData, "Actualizaciones");
+        var legacyData = Path.Combine(Path.GetDirectoryName(this.targetExe)!, DataFolder);
+        if (!SamePath(GameDataPaths.DefaultDirectory, dataDirectory) && !SamePath(legacyData, dataDirectory))
+            throw new InvalidDataException("La carpeta de datos del juego no es válida.");
+        updateDirectory = Path.Combine(dataDirectory, "Actualizaciones");
     }
 
     public async Task<object> CheckAsync()
@@ -135,10 +136,12 @@ internal sealed class UpdateService
         try
         {
             target = ValidateTarget(target);
-            errors = Path.Combine(Path.GetDirectoryName(target)!, DataFolder, "Actualizaciones");
+            errors = Path.Combine(GameDataPaths.DefaultDirectory, "Actualizaciones");
             ValidateHashText(sha); sha = sha.ToLowerInvariant();
             var payload = Path.GetFullPath(Environment.ProcessPath ?? throw new InvalidDataException("No se pudo identificar el ejecutable de actualización."));
-            if (!SamePath(payload, Path.Combine(errors, sha + ".exe"))) throw new InvalidDataException("El actualizador no se está ejecutando desde su carpeta verificada.");
+            var legacyPayload = Path.Combine(Path.GetDirectoryName(target)!, DataFolder, "Actualizaciones", sha + ".exe");
+            if (!SamePath(payload, Path.Combine(errors, sha + ".exe")) && !SamePath(payload, legacyPayload))
+                throw new InvalidDataException("El actualizador no se está ejecutando desde su carpeta verificada.");
             EnsureUpdateDirectory(errors); EnsureNotLink(payload);
             if (oldPid <= 0 || oldPid == Environment.ProcessId) throw new InvalidDataException("El identificador de la partida que se va a cerrar no es válido.");
             if (!FixedHashEquals(sha, ComputeSha256(payload))) throw new InvalidDataException("El actualizador cambió después de su descarga. No se aplicó ningún cambio.");
@@ -158,10 +161,19 @@ internal sealed class UpdateService
                     }
                 }
             }
-            var oldIcon = ShellIconCache.Capture(target);
-            ReplaceExecutable(payload, target, sha);
-            // Refresh only this executable's Explorer icon after replacement.
-            ShellIconCache.Refresh(target, oldIcon);
+            using (var dataLock = new Mutex(true, Program.DataMutexName(GameDataPaths.DefaultDirectory), out var ownsData))
+            {
+                if (!ownsData) throw new InvalidDataException("Cierra las otras copias del juego antes de actualizar.");
+                try
+                {
+                    GameDataPaths.Initialize(Path.GetDirectoryName(target)!);
+                    var oldIcon = ShellIconCache.Capture(target);
+                    ReplaceExecutable(payload, target, sha);
+                    // Refresh only this executable's Explorer icon after replacement.
+                    ShellIconCache.Refresh(target, oldIcon);
+                }
+                finally { dataLock.ReleaseMutex(); }
+            }
             var started = Process.Start(new ProcessStartInfo(target) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(target)! });
             if (started is null) throw new IOException("No se pudo volver a abrir el juego.");
             return 0;
@@ -180,7 +192,7 @@ internal sealed class UpdateService
         try
         {
             target = ValidateTarget(target); EnsureNotLink(target);
-            var folder = Path.Combine(Path.GetDirectoryName(target)!, DataFolder, "Actualizaciones");
+            var folder = Path.Combine(GameDataPaths.DefaultDirectory, "Actualizaciones");
             EnsureUpdateDirectory(folder);
             var before = ShellIconCache.CachedIconHash(target, Path.Combine(folder, "icono-cache-antes.png"));
             var expected = ShellIconCache.ExpectedIconHash(Path.Combine(folder, "icono-esperado.png"));
@@ -194,24 +206,24 @@ internal sealed class UpdateService
         catch { return 1; }
     }
 
-    internal static string BackupPath(string target)
+    internal static string BackupPath(string target, string? dataDirectory = null)
     {
-        var directory = Path.Combine(Path.GetDirectoryName(target)!, DataFolder, "Actualizaciones");
+        var directory = Path.Combine(dataDirectory ?? GameDataPaths.DefaultDirectory, "Actualizaciones");
         EnsureUpdateDirectory(directory);
         return Path.Combine(directory, Path.GetFileName(target) + ".anterior");
     }
 
-    internal static void MigrateLegacyBackup(string target)
+    internal static void MigrateLegacyBackup(string target, string? dataDirectory = null)
     {
         var legacy = target + ".anterior";
         if (!File.Exists(legacy)) return;
         EnsureNotLink(legacy);
-        var destination = Path.Combine(Path.GetDirectoryName(BackupPath(target))!, "respaldo-" + ComputeSha256(legacy) + ".anterior");
+        var destination = Path.Combine(Path.GetDirectoryName(BackupPath(target, dataDirectory))!, "respaldo-" + ComputeSha256(legacy) + ".anterior");
         if (File.Exists(destination)) { EnsureNotLink(destination); destination = Path.Combine(Path.GetDirectoryName(destination)!, "respaldo-" + Guid.NewGuid().ToString("N") + ".anterior"); }
         File.Move(legacy, destination);
     }
 
-    internal static void ReplaceExecutable(string payload, string target, string sha)
+    internal static void ReplaceExecutable(string payload, string target, string sha, string? dataDirectory = null)
     {
         target = ValidateTarget(target); EnsureNotLink(payload);
         if (File.Exists(target)) EnsureNotLink(target);
@@ -219,14 +231,22 @@ internal sealed class UpdateService
         if (!FixedHashEquals(sha, ComputeSha256(payload))) throw new InvalidDataException("El archivo de actualización no coincide con su SHA-256.");
         var staging = target + ".actualizando";
         if (File.Exists(staging)) EnsureNotLink(staging);
-        MigrateLegacyBackup(target);
-        var backup = BackupPath(target);
+        MigrateLegacyBackup(target, dataDirectory);
+        var backup = BackupPath(target, dataDirectory);
         if (File.Exists(backup)) EnsureNotLink(backup);
         File.Copy(payload, staging, true);
         try
         {
             if (!FixedHashEquals(sha, ComputeSha256(staging))) throw new InvalidDataException("No se pudo verificar la copia de actualización.");
-            if (File.Exists(target)) File.Replace(staging, target, backup, true);
+            if (File.Exists(target))
+            {
+                var previousHash = ComputeSha256(target);
+                File.Copy(target, backup, true);
+                if (!FixedHashEquals(previousHash, ComputeSha256(backup))) throw new InvalidDataException("No se pudo verificar el respaldo de la versión anterior.");
+                // The backup lives on C: even when the executable is on USB.
+                // Only staging and target need to share a volume for replacement.
+                File.Replace(staging, target, null, true);
+            }
             else File.Move(staging, target);
         }
         finally { if (File.Exists(staging)) File.Delete(staging); }

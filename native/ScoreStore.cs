@@ -59,7 +59,7 @@ internal sealed class ScoreStore
         }
     }
 
-    static SavedGame Read(string file)
+    internal static SavedGame Read(string file)
     {
         if (new FileInfo(file).Length > 8_000_000) throw new InvalidDataException("Archivo de puntajes demasiado grande.");
         var loaded = JsonSerializer.Deserialize<SavedGame>(File.ReadAllText(file), Json) ?? throw new InvalidDataException("Archivo vacío.");
