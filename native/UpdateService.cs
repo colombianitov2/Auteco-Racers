@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -159,9 +158,10 @@ internal sealed class UpdateService
                     }
                 }
             }
+            var oldIcon = ShellIconCache.Capture(target);
             ReplaceExecutable(payload, target, sha);
             // Refresh only this executable's Explorer icon after replacement.
-            NotifyExecutableChanged(target);
+            ShellIconCache.Refresh(target, oldIcon);
             var started = Process.Start(new ProcessStartInfo(target) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(target)! });
             if (started is null) throw new IOException("No se pudo volver a abrir el juego.");
             return 0;
@@ -173,10 +173,43 @@ internal sealed class UpdateService
         }
     }
 
-    internal static void NotifyExecutableChanged(string target) => SHChangeNotify(0x00002000, 0x00001005, target, IntPtr.Zero);
+    internal static void NotifyExecutableChanged(string target) => ShellIconCache.Refresh(target);
 
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    static extern void SHChangeNotify(uint eventId, uint flags, string item1, IntPtr item2);
+    public static int RefreshInstalledIcon(string target)
+    {
+        try
+        {
+            target = ValidateTarget(target); EnsureNotLink(target);
+            var folder = Path.Combine(Path.GetDirectoryName(target)!, DataFolder, "Actualizaciones");
+            EnsureUpdateDirectory(folder);
+            var before = ShellIconCache.CachedIconHash(target, Path.Combine(folder, "icono-cache-antes.png"));
+            var expected = ShellIconCache.ExpectedIconHash(Path.Combine(folder, "icono-esperado.png"));
+            var captured = ShellIconCache.Capture(target);
+            ShellIconCache.Refresh(target, captured);
+            var after = ShellIconCache.CachedIconHash(target, Path.Combine(folder, "icono-cache-despues.png"));
+            MigrateLegacyBackup(target);
+            File.WriteAllText(Path.Combine(folder, "refresco-icono.json"), JsonSerializer.Serialize(new { before, after, expected, exactPixelMatch = after == expected, cachedIconAvailable = after is not null, entries = captured.Length, details = ShellIconCache.Describe(target) }, ScoreStore.Json));
+            return after is not null ? 0 : 1;
+        }
+        catch { return 1; }
+    }
+
+    internal static string BackupPath(string target)
+    {
+        var directory = Path.Combine(Path.GetDirectoryName(target)!, DataFolder, "Actualizaciones");
+        EnsureUpdateDirectory(directory);
+        return Path.Combine(directory, Path.GetFileName(target) + ".anterior");
+    }
+
+    internal static void MigrateLegacyBackup(string target)
+    {
+        var legacy = target + ".anterior";
+        if (!File.Exists(legacy)) return;
+        EnsureNotLink(legacy);
+        var destination = Path.Combine(Path.GetDirectoryName(BackupPath(target))!, "respaldo-" + ComputeSha256(legacy) + ".anterior");
+        if (File.Exists(destination)) { EnsureNotLink(destination); destination = Path.Combine(Path.GetDirectoryName(destination)!, "respaldo-" + Guid.NewGuid().ToString("N") + ".anterior"); }
+        File.Move(legacy, destination);
+    }
 
     internal static void ReplaceExecutable(string payload, string target, string sha)
     {
@@ -186,7 +219,8 @@ internal sealed class UpdateService
         if (!FixedHashEquals(sha, ComputeSha256(payload))) throw new InvalidDataException("El archivo de actualización no coincide con su SHA-256.");
         var staging = target + ".actualizando";
         if (File.Exists(staging)) EnsureNotLink(staging);
-        var backup = target + ".anterior";
+        MigrateLegacyBackup(target);
+        var backup = BackupPath(target);
         if (File.Exists(backup)) EnsureNotLink(backup);
         File.Copy(payload, staging, true);
         try

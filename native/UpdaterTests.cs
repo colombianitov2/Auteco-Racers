@@ -40,11 +40,15 @@ internal static class UpdaterTests
             Check(File.ReadAllText(target) == "old portable bytes", "failed verification preserves executable");
             UpdateService.ReplaceExecutable(payload, target, sha);
             Check(File.ReadAllText(target) == "new portable bytes", "verified payload replaced");
-            Check(File.ReadAllText(target + ".anterior") == "old portable bytes", "previous executable retained");
+            Check(File.ReadAllText(UpdateService.BackupPath(target)) == "old portable bytes", "previous executable retained inside Data");
             Check(!File.Exists(target + ".actualizando"), "staging file consumed");
             Check(File.ReadAllText(scores) == "{\"scores\":[9999]}", "score file untouched by replacement");
             UpdateService.NotifyExecutableChanged(target);
             Check(File.Exists(target), "Explorer icon refresh succeeds for the updated executable");
+            File.WriteAllText(target + ".anterior", "legacy backup bytes");
+            UpdateService.MigrateLegacyBackup(target);
+            Check(!File.Exists(target + ".anterior"), "legacy backup leaves the desktop folder");
+            Check(Directory.GetFiles(Path.GetDirectoryName(UpdateService.BackupPath(target))!, "respaldo-*.anterior").Any(file => File.ReadAllText(file) == "legacy backup bytes"), "legacy backup bytes preserved");
             Reject(() => UpdateService.ReplaceExecutable(payload, Path.Combine(root, "unrelated.exe"), sha), "unrelated target rejected");
             _ = new UpdateService(target, data);
             _ = new UpdateService(target.ToLowerInvariant(), data);

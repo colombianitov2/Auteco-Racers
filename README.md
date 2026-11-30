@@ -23,6 +23,8 @@ Pulsa **ACTUALIZAR** dentro del juego. Consultará las versiones de este reposit
 
 Los puntajes y tu apodo se guardan en **`Auteco Racers - Datos/partidas.json`**, junto al ejecutable, con una copia `.bak`. El actualizador no borra esa carpeta. Para llevarte el juego con sus puntajes a otra carpeta o USB, cierra el juego y mueve juntos el ejecutable y `Auteco Racers - Datos`.
 
+Las copias del programa anterior se conservan dentro de `Auteco Racers - Datos/Actualizaciones`, para que no aparezcan como archivos blancos adicionales en el escritorio. No necesitas abrirlas para jugar.
+
 El historial conserva las últimas 1000 partidas y muestra las mejores 20, ordenadas por puntaje y, en empate, menor tiempo. Las consultas y descargas de actualización requieren Internet; el resto del juego funciona sin conexión.
 
 ## Compilar

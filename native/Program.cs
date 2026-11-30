@@ -15,6 +15,7 @@ internal static class Program
     static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "--apply-update") return UpdateService.Apply(args);
+        if (args.Length == 2 && args[0] == "--refresh-icon") return UpdateService.RefreshInstalledIcon(args[1]);
         if (args.Contains("--self-test-updater")) return UpdaterTests.Run();
         if (args.Contains("--self-test")) return StoreTests.Run();
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
