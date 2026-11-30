@@ -24,6 +24,8 @@ internal static class ShellIconCache
     static extern void SHUpdateImageW(string iconFile, int index, uint flags, int imageIndex);
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     static extern void SHChangeNotify(uint eventId, uint flags, string item1, IntPtr item2);
+    [DllImport("shell32.dll", ExactSpelling = true)]
+    static extern void SHChangeNotify(uint eventId, uint flags, IntPtr item1, IntPtr item2);
     [DllImport("user32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)] static extern bool DestroyIcon(IntPtr icon);
 
@@ -60,6 +62,9 @@ internal static class ShellIconCache
     {
         foreach (var entry in previous ?? Capture(path))
             SHUpdateImageW(entry.IconFile, entry.ResourceIndex, 0, entry.ImageIndex);
+        // Explorer can keep a different icon size cached even after UPDATEITEM.
+        // Invalidate the shell image cache without restarting Explorer or deleting cache files.
+        SHChangeNotify(0x08000000, 0x00001000, IntPtr.Zero, IntPtr.Zero);
         SHChangeNotify(0x00002000, 0x00001005, path, IntPtr.Zero);
         SHChangeNotify(0x00001000, 0x00001005, Path.GetDirectoryName(Path.GetFullPath(path))!, IntPtr.Zero);
     }
